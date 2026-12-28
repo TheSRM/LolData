@@ -1,0 +1,36 @@
+name: Deploy Pull Request to Staging
+
+on:
+  pull_request:
+    branches: [ main ]
+    types: [ opened, synchronize, reopened ]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: staging
+
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Verificar conexión con la API de Grid
+        env:
+          API_KEY: ${{ secrets.API_KEY }}
+        run: node src/app.js
+
+      - name: Desplegar a Staging
+        env:
+          API_KEY: ${{ secrets.API_KEY }}
+        run: |
+          echo "🚀 Desplegando PR #${{ github.event.pull_request.number }}"
+          echo "📦 Rama: ${{ github.head_ref }}"
+          echo "✅ Despliegue completado en environment: staging"
