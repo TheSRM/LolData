@@ -1,4 +1,4 @@
-name: Deploy Pull Request to Staging
+name: Deploy Pull Request to Pro
 
 on:
   pull_request:
@@ -8,7 +8,7 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: staging
+    environment: Pro
 
     steps:
       - name: Checkout del código
@@ -27,10 +27,10 @@ jobs:
           API_KEY: ${{ secrets.API_KEY }}
         run: node src/app.js
 
-      - name: Desplegar a Staging
+      - name: Desplegar a Pro
         env:
           API_KEY: ${{ secrets.API_KEY }}
         run: |
           echo "🚀 Desplegando PR #${{ github.event.pull_request.number }}"
           echo "📦 Rama: ${{ github.head_ref }}"
-          echo "✅ Despliegue completado en environment: staging"
+          echo "✅ Despliegue completado en environment: Pro"
