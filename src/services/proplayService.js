@@ -33,7 +33,7 @@ const FIND_TEAM_BY_NAME = `
 
 /**
  * Busca partidos recientes de un equipo, filtrando por fecha pasada y type ESPORTS.
- * Devuelve las series paginadas.
+ * Incluye players con su equipo para poder agruparlos después.
  */
 const GET_TEAM_RECENT_SERIES = `
   query GetTeamRecentSeries($teamId: ID!, $cursor: String, $now: String!) {
@@ -68,6 +68,9 @@ const GET_TEAM_RECENT_SERIES = `
             roles {
               name
             }
+            team {
+              name
+            }
           }
         }
         cursor
@@ -79,6 +82,31 @@ const GET_TEAM_RECENT_SERIES = `
     }
   }
 `;
+
+/**
+ * Agrupa los jugadores de una serie por equipo.
+ * Devuelve un objeto con las claves siendo los nombres de los equipos.
+ */
+function groupPlayersByTeam(series) {
+  const teams = (series.teams || [])
+    .map((tp) => tp.baseInfo)
+    .filter(Boolean);
+
+  const grouped = {};
+  teams.forEach((t) => {
+    grouped[t.name] = [];
+  });
+
+  (series.players || []).forEach((p) => {
+    const teamName = p.team?.name || 'Sin equipo';
+    if (!grouped[teamName]) {
+      grouped[teamName] = [];
+    }
+    grouped[teamName].push(p);
+  });
+
+  return { teams, grouped };
+}
 
 class ProPlayService {
   constructor() {
@@ -143,3 +171,4 @@ class ProPlayService {
 }
 
 module.exports = new ProPlayService();
+module.exports.groupPlayersByTeam = groupPlayersByTeam;

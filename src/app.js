@@ -1,4 +1,5 @@
 const proplayService = require('./services/proplayService');
+const { groupPlayersByTeam } = require('./services/proplayService');
 
 const RESET = '\x1b[0m';
 const BOLD = '\x1b[1m';
@@ -43,11 +44,7 @@ async function main() {
     console.log('🔍 Buscando la final del Mundial de LoL: Gen.G vs Bilibili Gaming...\n');
 
     const series = await proplayService.getWorldsFinalSeries();
-
-    // Extraer equipos con su info base
-    const teams = (series.teams || [])
-      .map((tp) => tp.baseInfo)
-      .filter(Boolean);
+    const { teams, grouped } = groupPlayersByTeam(series);
 
     // Calcular ancho dinámico basado en el contenido más largo
     const names = teams.map((t) => t.name || 'Desconocido');
@@ -83,18 +80,32 @@ async function main() {
 
     console.log(border(contentWidth, '═', '╠', '╣'));
 
-    // Jugadores de la serie (si los hay)
-    const players = series.players || [];
-    if (players.length > 0) {
-      console.log(BOLD + `║ ${RESET}🎮 Jugadores:` + ' '.repeat(contentWidth - 14) + BOLD + '║' + RESET);
-      players.forEach((p) => {
-        const roles = p.roles?.map((r) => r.name).join(', ') || 'Sin rol';
-        const line = `   • ${p.nickname} [${roles}]`;
-        console.log(BOLD + `║ ${RESET}${line}` + ' '.repeat(contentWidth - 2 - line.length) + BOLD + '║' + RESET);
-      });
-    } else {
-      console.log(BOLD + `║ ${RESET}⚠️  Sin jugadores asignados aún${' '.repeat(contentWidth - 27)}` + BOLD + '║' + RESET);
-    }
+    // Jugadores agrupados por equipo (uno debajo del otro)
+    console.log(BOLD + `║ ${RESET}🎮 Plantillas:${' '.repeat(contentWidth - 15)}` + BOLD + '║' + RESET);
+
+    teams.forEach((team, teamIndex) => {
+      const teamName = team?.name || 'Equipo';
+      const players = grouped[teamName] || [];
+
+      // Nombre del equipo como subtítulo
+      console.log(BOLD + `║ ${RESET}   ${teamName}${' '.repeat(contentWidth - 4 - teamName.length)}` + BOLD + '║' + RESET);
+
+      if (players.length > 0) {
+        players.forEach((p) => {
+          const roles = p.roles?.map((r) => r.name).join(', ') || 'Sin rol';
+          const line = `      • ${p.nickname} [${roles}]`;
+          console.log(BOLD + `║ ${RESET}${line}${' '.repeat(contentWidth - 2 - line.length)}` + BOLD + '║' + RESET);
+        });
+      } else {
+        const line = '      (Sin jugadores asignados)';
+        console.log(BOLD + `║ ${RESET}${line}${' '.repeat(contentWidth - 2 - line.length)}` + BOLD + '║' + RESET);
+      }
+
+      // Separador entre equipos (excepto el último)
+      if (teamIndex < teams.length - 1) {
+        console.log(BOLD + '║' + ' '.repeat(contentWidth) + '║' + RESET);
+      }
+    });
 
     console.log(border(contentWidth));
     console.log(`\n${DIM}   Equipos: ${teams.map((t) => t.name).join(' vs ')}${RESET}\n`);
