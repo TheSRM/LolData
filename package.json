@@ -1,0 +1,22 @@
+{
+  "name": "loldata",
+  "version": "1.0.0",
+  "description": "Consumo de la API de Grid (League of Legends) con arquitectura profesional",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "node src/app.js",
+    "dev": "node src/app.js"
+  },
+  "keywords": [
+    "league-of-legends",
+    "grid",
+    "graphql",
+    "nodejs"
+  ],
+  "dependencies": {
+    "dotenv": "^16.4.5"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
