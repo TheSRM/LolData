@@ -36,13 +36,13 @@ function border(width, char = '═', left = '╔', right = '╗') {
 
 /**
  * Punto de entrada principal de la aplicación.
- * Muestra el último partido importante de esports ya disputado.
+ * Muestra la final del Mundial de League of Legends: Gen.G vs Bilibili Gaming.
  */
 async function main() {
   try {
-    console.log('🔍 Buscando último partido importante de esports...\n');
+    console.log('🔍 Buscando la final del Mundial de LoL: Gen.G vs Bilibili Gaming...\n');
 
-    const series = await proplayService.getLastImportantSeries();
+    const series = await proplayService.getWorldsFinalSeries();
 
     // Extraer equipos con su info base
     const teams = (series.teams || [])
@@ -56,7 +56,7 @@ async function main() {
 
     // Encabezado
     console.log(border(contentWidth));
-    const header = '📺 ÚLTIMO PARTIDO IMPORTANTE - ESPORTS';
+    const header = '🏆 FINAL DEL MUNDIAL - LEAGUE OF LEGENDS';
     console.log(BOLD + '║ ' + RESET + center(header, contentWidth) + ' ' + BOLD + '║' + RESET);
     console.log(border(contentWidth, '═', '╠', '╣'));
     console.log(BOLD + `║ ${RESET}ID: ${series.id}` + ' '.repeat(contentWidth - 4 - series.id.length) + BOLD + '║' + RESET);

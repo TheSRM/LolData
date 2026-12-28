@@ -1,26 +1,20 @@
 const { GraphQLClient } = require('../client/graphqlClient');
 
 /**
- * Equipos considerados "importantes" para buscar partidos destacados.
- * Se busca su ID dinámicamente por nombre en la API.
+ * Equipos objetivo para la final del Mundial de LoL.
  */
-const IMPORTANT_TEAMS = [
-  'G2 Esports',
-  'Fnatic',
-  'Karmine Corp',
-  'T1',
-  'Team Liquid',
-  'Cloud9',
-  'Movistar KOI',
-];
+const TARGET_TEAMS = {
+  GENG: 'Gen.G Esports',
+  BLG: 'Bilibili Gaming',
+};
 
 /**
- * Consulta para buscar un equipo por nombre y obtener su ID.
+ * Busca un equipo por nombre exacto y devuelve su ID.
  */
 const FIND_TEAM_BY_NAME = `
   query FindTeamByName($name: String!) {
     teams(
-      first: 1
+      first: 5
       filter: {
         name: { equals: $name }
       }
@@ -38,12 +32,13 @@ const FIND_TEAM_BY_NAME = `
 `;
 
 /**
- * Consulta para obtener la última serie ya disputada de un equipo específico.
+ * Busca partidos recientes de un equipo, filtrando por fecha pasada y type ESPORTS.
+ * Devuelve las series paginadas.
  */
-const GET_TEAM_LAST_PAST_SERIES = `
-  query GetTeamLastPastSeries($teamId: ID!, $cursor: String, $now: String!) {
+const GET_TEAM_RECENT_SERIES = `
+  query GetTeamRecentSeries($teamId: ID!, $cursor: String, $now: String!) {
     allSeries(
-      first: 10
+      first: 20
       after: $cursor
       orderBy: StartTimeScheduled
       orderDirection: DESC
@@ -62,9 +57,10 @@ const GET_TEAM_LAST_PAST_SERIES = `
           }
           teams {
             baseInfo {
+              id
               name
-              logoUrl
               colorPrimary
+              logoUrl
             }
           }
           players {
@@ -99,15 +95,21 @@ class ProPlayService {
   }
 
   /**
-   * Obtiene la última serie pasada de un equipo dado su ID.
+   * Busca el último partido entre Gen.G Esports y Bilibili Gaming en League of Legends.
+   * Recorre páginas de partidos recientes de BLG hasta encontrar uno de LoL contra Gen.G.
    */
-  async getTeamLastPastSeries(teamId) {
+  async getWorldsFinalSeries() {
+    const blg = await this.findTeamIdByName(TARGET_TEAMS.BLG);
+    if (!blg) {
+      throw new Error(`No se encontró el equipo ${TARGET_TEAMS.BLG}`);
+    }
+
     let cursor = null;
     const now = new Date().toISOString();
 
     while (true) {
-      const data = await this.client.request(GET_TEAM_LAST_PAST_SERIES, {
-        teamId,
+      const data = await this.client.request(GET_TEAM_RECENT_SERIES, {
+        teamId: blg.id,
         cursor,
         now,
       });
@@ -115,53 +117,28 @@ class ProPlayService {
 
       for (const edge of edges) {
         const series = edge.node;
-        if (series.teams && series.teams.length > 0) {
+
+        // Solo partidos de League of Legends
+        if (series.title?.name !== 'League of Legends') continue;
+
+        // Que tenga a Gen.G Esports como oponente
+        const hasGeng = series.teams?.some(
+          (t) => t.baseInfo?.name === TARGET_TEAMS.GENG
+        );
+
+        if (hasGeng) {
           return series;
         }
       }
 
       if (!data.allSeries.pageInfo?.hasNextPage) {
-        return null;
+        throw new Error(
+          `No se encontró un partido de LoL entre ${TARGET_TEAMS.GENG} y ${TARGET_TEAMS.BLG}`
+        );
       }
 
       cursor = data.allSeries.pageInfo.endCursor;
     }
-  }
-
-  /**
-   * Obtiene el último partido "importante" (de un equipo de la lista)
-   * ya disputado. Busca entre varios equipos y devuelve el más reciente.
-   */
-  async getLastImportantSeries() {
-    let bestSeries = null;
-    let bestDate = null;
-
-    for (const teamName of IMPORTANT_TEAMS) {
-      try {
-        const team = await this.findTeamIdByName(teamName);
-        if (!team) continue;
-
-        const series = await this.getTeamLastPastSeries(team.id);
-        if (!series) continue;
-
-        const seriesDate = new Date(series.startTimeScheduled);
-        if (!bestDate || seriesDate > bestDate) {
-          bestDate = seriesDate;
-          bestSeries = { ...series, _teamQuery: teamName };
-        }
-      } catch (error) {
-        // Si falla un equipo, continuamos con el siguiente
-        continue;
-      }
-    }
-
-    if (!bestSeries) {
-      throw new Error(
-        'No se encontraron partidos importantes ya disputados'
-      );
-    }
-
-    return bestSeries;
   }
 }
 
