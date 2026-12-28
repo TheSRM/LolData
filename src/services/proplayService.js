@@ -1,18 +1,23 @@
 const { GraphQLClient } = require('../client/graphqlClient');
 
 /**
- * Consulta de la última serie/game disponible en la API de Grid (proplay/esports).
+ * Consulta de la última serie/game ya disputada en la API de Grid (proplay/esports).
+ *
+ * Estrategia:
+ * - allSeries está paginado (máx. 50 por página) y ordenado por fecha DESC.
+ * - Recorremos páginas hasta encontrar la primera serie cuya startTimeScheduled
+ *   sea anterior a ahora (es decir, ya se jugó).
  *
  * Esquema descubierto tras introspección:
  * - allSeries requiere orderBy y orderDirection (ambos obligatorios)
- * - Devuelve SeriesConnection con edges[].node
+ * - Devuelve SeriesConnection con edges[].node y pageInfo para paginación
  * - teams son TeamParticipant con baseInfo -> Team
- * - players son listas directas dentro de cada serie
  */
-const GET_LAST_SERIES = `
-  query GetLastSeries {
+const GET_SERIES_PAGE = `
+  query GetSeriesPage($cursor: String) {
     allSeries(
-      first: 1
+      first: 50
+      after: $cursor
       orderBy: StartTimeScheduled
       orderDirection: DESC
     ) {
@@ -38,6 +43,11 @@ const GET_LAST_SERIES = `
             }
           }
         }
+        cursor
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
       }
     }
   }
@@ -49,17 +59,31 @@ class ProPlayService {
   }
 
   /**
-   * Obtiene la última serie/game disponible (ordenada por fecha programada descendente).
+   * Obtiene la última serie/game ya disputada (fecha anterior a ahora).
+   * Recorre páginas paginadas hasta encontrarla.
    */
-  async getLastSeries() {
-    const data = await this.client.request(GET_LAST_SERIES);
-    const edges = data.allSeries?.edges;
+  async getLastPastSeries() {
+    let cursor = null;
 
-    if (!edges || edges.length === 0) {
-      throw new Error('No se encontraron series disponibles');
+    while (true) {
+      const data = await this.client.request(GET_SERIES_PAGE, { cursor });
+      const edges = data.allSeries?.edges || [];
+
+      const now = new Date();
+
+      for (const edge of edges) {
+        const series = edge.node;
+        if (new Date(series.startTimeScheduled) < now) {
+          return series;
+        }
+      }
+
+      if (!data.allSeries.pageInfo?.hasNextPage) {
+        throw new Error('No se encontraron partidos ya disputados en la API');
+      }
+
+      cursor = data.allSeries.pageInfo.endCursor;
     }
-
-    return edges[0].node;
   }
 }
 

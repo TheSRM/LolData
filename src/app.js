@@ -36,13 +36,13 @@ function border(width, char = '═', left = '╔', right = '╗') {
 
 /**
  * Punto de entrada principal de la aplicación.
- * Muestra el último game disponible de proplay/esports con formato visual.
+ * Muestra el último partido ya disputado de proplay/esports con formato visual.
  */
 async function main() {
   try {
-    console.log('🔍 Buscando último game disponible...\n');
+    console.log('🔍 Buscando último partido disputado...\n');
 
-    const series = await proplayService.getLastSeries();
+    const series = await proplayService.getLastPastSeries();
 
     // Extraer equipos con su info base
     const teams = (series.teams || [])
@@ -56,7 +56,7 @@ async function main() {
 
     // Encabezado
     console.log(border(contentWidth));
-    const header = '📺 ÚLTIMO GAME - PROPLAY / ESPORTS';
+    const header = '📺 ÚLTIMO PARTIDO - PROPLAY / ESPORTS';
     console.log(BOLD + '║ ' + RESET + center(header, contentWidth) + ' ' + BOLD + '║' + RESET);
     console.log(border(contentWidth, '═', '╠', '╣'));
     console.log(BOLD + `║ ${RESET}ID: ${series.id}` + ' '.repeat(contentWidth - 4 - series.id.length) + BOLD + '║' + RESET);
